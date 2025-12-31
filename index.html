@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Arive LOS Data Explorer</title>
+    
+    <!-- Styles -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bulma@0.9.4/css/bulma.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="styles.css">
+
+    <!-- ECharts -->
+    <script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/echarts-gl/dist/echarts-gl.min.js"></script> <!-- Optional for 3D/GL, keeping for map support -->
+</head>
+<body>
+
+    <!-- Hero / Header -->
+    <section class="hero is-info is-small no-print">
+        <div class="hero-body">
+            <div class="container is-flex is-justify-content-space-between is-align-items-center">
+                <div>
+                    <p class="title">
+                        <i class="fas fa-chart-line"></i> Arive LOS Data Explorer
+                    </p>
+                    <p class="subtitle">
+                        Zero-Leakage Client-Side Analytics
+                    </p>
+                </div>
+                <div class="buttons">
+                    <button id="btn-print" class="button is-light is-hidden">
+                        <i class="fas fa-print mr-2"></i> Print
+                    </button>
+                    <button id="btn-save" class="button is-primary is-hidden">
+                        <i class="fas fa-file-export mr-2"></i> Save with Data
+                    </button>
+                    <button id="btn-reset" class="button is-danger is-light is-hidden">
+                        <i class="fas fa-trash mr-2"></i> Reset
+                    </button>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Drop Zone -->
+    <section id="ingestion-section" class="section">
+        <div class="container">
+            <div id="drop-zone" class="box has-text-centered p-6">
+                <span class="icon is-large has-text-info mb-3">
+                    <i class="fas fa-cloud-upload-alt fa-3x"></i>
+                </span>
+                <h3 class="title is-4">Drag & Drop your Arive CSV here</h3>
+                <p class="subtitle is-6">or click to browse</p>
+                <input type="file" id="file-input" accept=".csv" style="display:none;">
+                <p class="help mt-3">
+                    <i class="fas fa-shield-alt"></i> Data is processed 100% in your browser. No uploads.
+                </p>
+                <div id="loader" class="is-hidden mt-4">
+                    <progress class="progress is-info" max="100">Loading</progress>
+                    <p class="is-size-7">Spinning up DuckDB Engine...</p>
+                </div>
+                <div id="error-msg" class="notification is-danger is-light is-hidden mt-4"></div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Dashboard -->
+    <section id="dashboard-section" class="section is-hidden">
+        <div class="container">
+            
+            <!-- Filters & Insight -->
+            <div class="columns is-multiline mb-4">
+                <div class="column is-12">
+                    <div id="active-filters" class="tags are-medium">
+                        <!-- Filter tags injected here -->
+                    </div>
+                </div>
+                <div class="column is-12">
+                    <article id="insight-banner" class="message is-info is-hidden">
+                        <div class="message-body">
+                            <i class="fas fa-lightbulb mr-2"></i> <span id="insight-text"></span>
+                        </div>
+                    </article>
+                </div>
+            </div>
+
+            <!-- Global KPIs -->
+            <div class="columns is-multiline mb-5">
+                <div class="column is-3">
+                    <div class="box has-text-centered kpi-box">
+                        <p class="heading">Total Volume</p>
+                        <p class="title is-4" id="kpi-volume">-</p>
+                    </div>
+                </div>
+                <div class="column is-3">
+                    <div class="box has-text-centered kpi-box">
+                        <p class="heading">Total Units</p>
+                        <p class="title is-4" id="kpi-units">-</p>
+                    </div>
+                </div>
+                <div class="column is-3">
+                    <div class="box has-text-centered kpi-box">
+                        <p class="heading">Avg Rate</p>
+                        <p class="title is-4" id="kpi-rate">-</p>
+                    </div>
+                </div>
+                <div class="column is-3">
+                    <div class="box has-text-centered kpi-box">
+                        <p class="heading">Avg FICO</p>
+                        <p class="title is-4" id="kpi-fico">-</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Main Charts Row 1 -->
+            <div class="columns is-multiline">
+                <div class="column is-8">
+                    <div class="box">
+                        <h4 class="title is-5">Funded Volume by Month</h4>
+                        <div id="chart-volume" style="height: 350px;"></div>
+                    </div>
+                </div>
+                <div class="column is-4">
+                    <div class="box">
+                        <h4 class="title is-5">Loan Purpose</h4>
+                        <div id="chart-purpose" style="height: 350px;"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Main Charts Row 2 -->
+            <div class="columns is-multiline">
+                <div class="column is-4">
+                    <div class="box">
+                        <h4 class="title is-5">Pipeline Funnel</h4>
+                        <div id="chart-funnel" style="height: 400px;"></div>
+                    </div>
+                </div>
+                <div class="column is-4">
+                    <div class="box">
+                        <h4 class="title is-5">Referral Leaderboard</h4>
+                        <div id="chart-referral" style="height: 400px;"></div>
+                    </div>
+                </div>
+                <div class="column is-4">
+                    <div class="box">
+                        <h4 class="title is-5">Geo Distribution</h4>
+                        <div id="chart-map" style="height: 400px;"></div>
+                        <p class="help is-size-7 has-text-grey">Based on Zip Code Centroids</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Turn Times -->
+            <div class="columns">
+                <div class="column is-12">
+                    <div class="box">
+                        <h4 class="title is-5">Lifecycle Turn Times (Avg Days)</h4>
+                        <table class="table is-fullwidth is-striped is-hoverable" id="turn-time-table">
+                            <thead>
+                                <tr>
+                                    <th>Stage</th>
+                                    <th>Start Milestone</th>
+                                    <th>End Milestone</th>
+                                    <th>Avg Days</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <!-- Rows injected by JS -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </section>
+
+    <!-- Preloaded Data Hook (for Portable HTML) -->
+    <script id="preloaded-data" type="application/json">null</script>
+
+    <!-- Main Application Logic -->
+    <script type="module" src="app.js"></script>
+</body>
+</html>
